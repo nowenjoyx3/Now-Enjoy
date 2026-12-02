@@ -429,3 +429,13 @@ body.age-locked {
 .filter-clear:hover {
   color: #fff;
 }
+
+/* short video card: first frame of the video instead of a thumbnail */
+.media-card video {
+  width:100%;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  border-radius:.7rem;
+  background:#000;
+  pointer-events:none;
+}
