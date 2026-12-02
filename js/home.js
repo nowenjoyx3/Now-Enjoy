@@ -17,7 +17,11 @@
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 
   function cardVideo(v) {
-    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}"><img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail"><h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
+    // a short video has no thumbnail: its first frame is shown instead
+    const media = (v.isShort && !v.thumbKey)
+      ? `<video src="${esc(v.videoUrl)}#t=0.1" poster="${esc(v.thumbnail)}" preload="metadata" muted playsinline tabindex="-1" aria-label="${esc(v.title)} preview"></video>`
+      : `<img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail">`;
+    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}">${media}<h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
   }
 
   function setupCardClicks() {
@@ -38,7 +42,9 @@
       norm(v.title).includes(currentTerm) &&
       (selectedCats.size === 0 || selectedCats.has(v.category))
     );
-    $('videoCardsContainer').innerHTML = list.map(cardVideo).join('');
+    // short videos first, then the long videos
+    const ordered = list.filter(v => v.isShort).concat(list.filter(v => !v.isShort));
+    $('videoCardsContainer').innerHTML = ordered.map(cardVideo).join('');
     $('emptyVideos').classList.toggle('hidden', list.length > 0);
   }
 
