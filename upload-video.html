@@ -98,6 +98,25 @@
 
                 <form id="formUploadVideo" class="space-y-4">
 
+                    <div class="field-label">
+                        VIDEO TYPE
+
+                        <div class="flex flex-wrap gap-3 mt-1" role="group" aria-label="Video type">
+                            <button type="button" id="btnTypeShort" class="theme-btn" aria-pressed="false">
+                                <i class="fa-solid fa-bolt"></i> Short Video
+                            </button>
+
+                            <button type="button" id="btnTypeLong" class="theme-btn active" aria-pressed="true">
+                                <i class="fa-solid fa-film"></i> Long Video
+                            </button>
+                        </div>
+
+                        <p id="shortNote" class="hidden text-[11px] text-gray-500 mt-1">
+                            Short video: no thumbnail, and the video can be 1 minute long at most.
+                        </p>
+                    </div>
+
+                    <div id="thumbSection" class="space-y-4">
                     <label class="field-label">
                         THUMBNAIL IMAGE *
 
@@ -112,6 +131,7 @@
 
                     <div id="videoThumbPreview" class="preview hidden">
                         <img alt="Video thumbnail preview">
+                    </div>
                     </div>
 
                     <label class="field-label">
