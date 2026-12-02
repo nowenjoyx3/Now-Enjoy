@@ -50,6 +50,8 @@
 
   let tempThumb = '';
   let tempVideo = null;
+  const MAX_SHORT = 60; // seconds: a short video can be 1 minute at most
+  let isShort = false;
 
   // ---- Dub / extra audio rows ----
   const MAX_AUDIOS = 8;
@@ -111,6 +113,21 @@
 
     previewFile('videoThumbInput', 'videoThumbPreview', v => { tempThumb = v; });
 
+    // Short / Long switch: a short video has no thumbnail and is 1 minute at most.
+    const setType = short => {
+      isShort = short;
+      $('btnTypeShort').classList.toggle('active', short);
+      $('btnTypeLong').classList.toggle('active', !short);
+      $('btnTypeShort').setAttribute('aria-pressed', String(short));
+      $('btnTypeLong').setAttribute('aria-pressed', String(!short));
+      $('thumbSection').classList.toggle('hidden', short);
+      $('shortNote').classList.toggle('hidden', !short);
+      $('videoThumbInput').required = !short;
+      if (short) { $('videoThumbInput').value = ''; tempThumb = ''; hide('videoThumbPreview'); }
+    };
+    $('btnTypeShort').onclick = () => setType(true);
+    $('btnTypeLong').onclick = () => setType(false);
+
     const vf = $('videoFileInput');
     vf.onchange = e => {
       tempVideo = e.target.files?.[0] || null;
@@ -118,6 +135,16 @@
         alert('Please choose a video smaller than 1 GB.');
         tempVideo = null;
         vf.value = '';
+      }
+      if (tempVideo && isShort) {
+        const picked = tempVideo;
+        getDuration(picked, 'video').then(d => {
+          if (d > MAX_SHORT && tempVideo === picked) {
+            alert('A short video can be 1 minute long at most.');
+            tempVideo = null;
+            vf.value = '';
+          }
+        }).catch(() => {});
       }
     };
 
@@ -135,9 +162,10 @@
       const title = $('videoTitleInput').value.trim();
       const playlistId = $('videoPlaylistSelect').value;
       const category = $('videoCategorySelect').value;
+      const shortMode = isShort;
       const thumbFile = $('videoThumbInput').files && $('videoThumbInput').files[0];
-      if (!title || !thumbFile || !tempVideo) {
-        setText('uploadStatus', 'Thumbnail, video file, and title are required.');
+      if (!title || (!shortMode && !thumbFile) || !tempVideo) {
+        setText('uploadStatus', shortMode ? 'Video file and title are required.' : 'Thumbnail, video file, and title are required.');
         return;
       }
       if (!category) {
@@ -151,9 +179,16 @@
       const audioKeys = [];
       button.disabled = true;
       try {
+        let vDur = null;
+        if (shortMode || audios.length) {
+          setText('uploadStatus', 'Checking video length...');
+          vDur = await getDuration(tempVideo, 'video');
+        }
+        if (shortMode && vDur > MAX_SHORT) {
+          throw new Error('A short video can be 1 minute long at most. This video is ' + Math.round(vDur) + ' seconds.');
+        }
         if (audios.length) {
           setText('uploadStatus', 'Checking audio length...');
-          const vDur = await getDuration(tempVideo, 'video');
           for (const a of audios) {
             const aDur = await getDuration(a.file, 'audio');
             if (Math.abs(aDur - vDur) > MAX_DIFF) {
@@ -162,8 +197,10 @@
             }
           }
         }
-        setText('uploadStatus', 'Uploading thumbnail...');
-        thumbKey = await Data.uploadFile(thumbFile, 'thumbs');
+        if (!shortMode) {
+          setText('uploadStatus', 'Uploading thumbnail...');
+          thumbKey = await Data.uploadFile(thumbFile, 'thumbs');
+        }
         setText('uploadStatus', 'Uploading video... 0%');
         videoKey = await Data.uploadFile(tempVideo, 'videos', pct => setText('uploadStatus', 'Uploading video... ' + pct + '%'));
         const videoId = crypto.randomUUID();
@@ -181,6 +218,7 @@
           thumb_key: thumbKey,
           video_key: videoKey,
           playlist_id: playlistId || null,
+          ...(shortMode ? { is_short: true } : {}),
           category,
           uploaded_by: (authUser.profile && authUser.profile.username) || authUser.user.email
         });
