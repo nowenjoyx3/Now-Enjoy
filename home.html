@@ -1,141 +1,104 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Home | NOW ENJOY</title>
+/* NOW ENJOY - home page script (guests allowed) */
+(() => {
+  'use strict';
 
-    <link rel="icon" href="/logo/Logo.png" type="image/png">
-    <link rel="apple-touch-icon" href="/logo/Logo.png">
-    
-    <meta name="description" content="NOW ENJOY - log in or create an account to watch videos and playlists. For adults 18+ only.">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#050307">
+  const $ = id => document.getElementById(id);
+  const ready = fn => document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', fn)
+    : fn();
+  const { esc, startParticles, markGuestHeader } = window.NowEnjoyUI;
+  const Data = window.NowEnjoyData;
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-    <script src="js/supabase-client.js"></script>
-    <script src="js/common.js"></script>
-    <script src="js/home.js"></script>
+  // Selected categories from the Filter menu (empty = show everything).
+  const selectedCats = new Set();
+  let allVideos = null;   // loaded once, then search/filter work in memory
+  let currentTerm = '';
+  // search ignores spaces, symbols and upper/lower case (letters and numbers of every language are kept)
+  const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 
-    <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-    >
+  function cardVideo(v) {
+    // a short video has no thumbnail: its first frame is shown instead
+    const media = (v.isShort && !v.thumbKey)
+      ? `<video src="${esc(v.videoUrl)}#t=0.1" poster="${esc(v.thumbnail)}" preload="metadata" muted playsinline tabindex="-1" aria-label="${esc(v.title)} preview"></video>`
+      : `<img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail">`;
+    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}">${media}<h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
+  }
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Orbitron:wght@600;800;900&family=Outfit:wght@300;400;600;700&display=swap"
-        rel="stylesheet"
-    >
+  function setupCardClicks() {
+    document.addEventListener('click', e => {
+      const v = e.target.closest('[data-play-video]');
+      if (v) location.href = 'video.html?id=' + encodeURIComponent(v.dataset.playVideo);
+    });
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-play-video]')) {
+        e.preventDefault();
+        e.target.click();
+      }
+    });
+  }
 
-    <link rel="stylesheet" href="css/home.css">
-    <link rel="stylesheet" href="css/common.css">
+  function renderVideos() {
+    const list = (allVideos || []).filter(v =>
+      norm(v.title).includes(currentTerm) &&
+      (selectedCats.size === 0 || selectedCats.has(v.category))
+    );
+    // short videos first, then the long videos
+    const ordered = list.filter(v => v.isShort).concat(list.filter(v => !v.isShort));
+    $('videoCardsContainer').innerHTML = ordered.map(cardVideo).join('');
+    $('emptyVideos').classList.toggle('hidden', list.length > 0);
+  }
 
-    </head>
+  function setupCategoryFilter(onChange) {
+    const btn = $('filterBtn'), menu = $('filterMenu'), count = $('filterCount');
+    if (!btn || !menu) return;
+    const boxes = () => menu.querySelectorAll('input[type="checkbox"]');
 
-<body data-age-gate class="bg-obsidian min-h-screen flex flex-col relative selection:bg-crimson-600 selection:text-white"
->
-    <canvas id="particles-canvas" aria-hidden="true"></canvas>
+    const sync = () => {
+      count.textContent = selectedCats.size;
+      count.classList.toggle('hidden', selectedCats.size === 0);
+      btn.classList.toggle('active', selectedCats.size > 0);
+    };
+    const setOpen = open => {
+      menu.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
 
-    <div
-        class="fixed inset-0 bg-radial from-transparent via-obsidian/80 to-obsidian pointer-events-none z-0"
-    ></div>
+    btn.addEventListener('click', e => { e.stopPropagation(); setOpen(menu.classList.contains('hidden')); });
+    menu.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
 
-    <div class="relative z-10 flex-1 flex flex-col w-full min-h-screen">
+    boxes().forEach(cb => cb.addEventListener('change', () => {
+      if (cb.checked) selectedCats.add(cb.value); else selectedCats.delete(cb.value);
+      sync();
+      onChange();
+    }));
 
-        <header
-            class="bg-darkcard/90 border-b border-crimson-900/60 sticky top-0 z-40 backdrop-blur-md px-4 py-3"
-        >
-            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+    $('filterClear').addEventListener('click', () => {
+      selectedCats.clear();
+      boxes().forEach(cb => { cb.checked = false; });
+      sync();
+      onChange();
+    });
+  }
 
-                <a
-                    href="home.html"
-                    class="flex items-center gap-2"
-                    aria-label="NOW ENJOY Home"
-                >
-                    <i class="fa-solid fa-crown text-crimson-500 text-2xl animate-pulse"></i>
+  async function init() {
+    const user = await NowEnjoyAuth.optionalUser();
+    if (!user) markGuestHeader();
+    startParticles();
+    allVideos = await Data.listVideos();
+    renderVideos();
+    $('searchInput').oninput = e => {
+      currentTerm = norm(e.target.value);
+      renderVideos();
+    };
+    setupCategoryFilter(renderVideos);
+    setupCardClicks();
+  }
 
-                    <span class="font-cinzel text-xl sm:text-2xl font-black text-white tracking-wider">
-                        NOW <span class="shimmer-text">ENJOY</span>
-                    </span>
-                </a>
+  ready(() => init().catch(err => {
+    console.error(err);
+    alert('Could not load your data. Please refresh the page and try again.');
+  }));
 
-                <nav class="flex flex-wrap items-center justify-end gap-2 sm:gap-3 text-[10px] sm:text-xs font-gothic">
-
-
-                    <a class="nav-btn" href="profile.html">
-                        <i class="fa-solid fa-user-ninja"></i>
-                        <span>Profile</span>
-                    </a>
-                </nav>
-
-            </div>
-        </header>
-
-        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-5">
-
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h1 class="font-cinzel text-2xl font-black text-white">
-                        VIDEOS
-                    </h1>
-
-                    <p class="text-xs text-crimson-400 mt-1">
-                        WARNING: You must be 18 or older to enter this site
-                    </p>
-                </div>
-
-                <input
-                    type="search"
-                    id="searchInput"
-                    aria-label="Search videos"
-                    placeholder="Search videos..."
-                    class="gothic-input w-full sm:max-w-sm px-4 py-3 rounded-xl text-xs"
-                >
-            </div>
-
-            <div class="view-tabs">
-                <a href="home.html" class="view-tab active" aria-current="page">
-                    <i class="fa-solid fa-film"></i> Video
-                </a>
-
-                <a href="playlists.html" class="view-tab">
-                    <i class="fa-solid fa-layer-group"></i> Playlist
-                </a>
-
-                <div class="filter-wrap">
-                    <button type="button" id="filterBtn" class="view-tab filter-btn" aria-haspopup="true" aria-expanded="false">
-                        <i class="fa-solid fa-filter"></i> Filter
-                        <span id="filterCount" class="filter-count hidden">0</span>
-                    </button>
-
-                    <div id="filterMenu" class="filter-menu hidden">
-                        <label class="filter-option"><input type="checkbox" value="real-life"><span>Real Life (Humans)</span></label>
-                        <label class="filter-option"><input type="checkbox" value="3d"><span>3D</span></label>
-                        <label class="filter-option"><input type="checkbox" value="donghua"><span>Donghua</span></label>
-                        <label class="filter-option"><input type="checkbox" value="anime"><span>Anime</span></label>
-                        <label class="filter-option"><input type="checkbox" value="cartoon"><span>Cartoon</span></label>
-                        <button type="button" id="filterClear" class="filter-clear">Clear all</button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="videoCardsContainer" class="content-grid"></div>
-
-            <p
-                id="emptyVideos"
-                class="hidden py-16 text-center text-gray-500 font-gothic text-sm"
-            >
-                No videos uploaded
-            </p>
-
-        </main>
-    </div>
-
-    <footer class="relative z-10 py-3 text-center text-[11px] text-gray-500 border-t border-crimson-900/30 bg-obsidian/90">
-        © NOW ENJOY : "This website is strictly for adults (18+) only"
-    </footer>
-
-    </body>
-</html>
+})();
