@@ -180,11 +180,16 @@
     throw new Error(msg);
   }
 
+  // A short video has no thumbnail: this small picture is used wherever a thumbnail is expected.
+  const SHORT_THUMB = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#0d070f"/>' +
+    '<circle cx="80" cy="45" r="20" fill="none" stroke="#ff0033" stroke-width="3"/><path d="M73 34l18 11-18 11z" fill="#ff2a55"/></svg>');
+
   const mapVideo = (r, t) => ({
     id: r.id, title: r.title,
-    thumbnail: mediaUrl(r.thumb_key, t), videoUrl: mediaUrl(r.video_key, t),
+    thumbnail: r.thumb_key ? mediaUrl(r.thumb_key, t) : SHORT_THUMB, videoUrl: mediaUrl(r.video_key, t),
     playlistId: r.playlist_id, thumbKey: r.thumb_key, videoKey: r.video_key,
-    category: r.category,
+    category: r.category, isShort: r.is_short === true,
     views: r.views, likes: r.likes, dislikes: r.dislikes,
     uploadedBy: r.uploaded_by, uploadedAt: r.created_at
   });
