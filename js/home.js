@@ -17,20 +17,23 @@
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 
   function cardVideo(v) {
-    // a short video has no thumbnail: its first frame is shown instead
-    const media = (v.isShort && !v.thumbKey)
-      ? `<video src="${esc(v.videoUrl)}#t=0.1" poster="${esc(v.thumbnail)}" preload="metadata" muted playsinline tabindex="-1" aria-label="${esc(v.title)} preview"></video>`
-      : `<img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail">`;
-    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}">${media}<h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
+    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}"><img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail"><h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
+  }
+
+  // a short video: vertical (9:16) card showing the first frame of the video
+  function cardShort(v) {
+    return `<article class="gothic-frame media-card short-card" tabindex="0" role="link" data-play-short="${esc(v.slug)}"><video class="short-media" src="${esc(v.videoUrl)}#t=0.1" preload="metadata" muted playsinline tabindex="-1" aria-label="${esc(v.title)} preview"></video><h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
   }
 
   function setupCardClicks() {
     document.addEventListener('click', e => {
       const v = e.target.closest('[data-play-video]');
-      if (v) location.href = 'video.html?id=' + encodeURIComponent(v.dataset.playVideo);
+      if (v) { location.href = 'video.html?id=' + encodeURIComponent(v.dataset.playVideo); return; }
+      const s = e.target.closest('[data-play-short]');
+      if (s) location.href = 'short.html?id=' + encodeURIComponent(s.dataset.playShort);
     });
     document.addEventListener('keydown', e => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-play-video]')) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-play-video],[data-play-short]')) {
         e.preventDefault();
         e.target.click();
       }
@@ -42,9 +45,11 @@
       norm(v.title).includes(currentTerm) &&
       (selectedCats.size === 0 || selectedCats.has(v.category))
     );
-    // short videos first, then the long videos
-    const ordered = list.filter(v => v.isShort).concat(list.filter(v => !v.isShort));
-    $('videoCardsContainer').innerHTML = ordered.map(cardVideo).join('');
+    // short videos: one row on top (newest first, scroll sideways), long videos below
+    const shorts = list.filter(v => v.isShort);
+    $('shortCardsContainer').innerHTML = shorts.map(cardShort).join('');
+    $('shortStripWrap').classList.toggle('hidden', shorts.length === 0);
+    $('videoCardsContainer').innerHTML = list.filter(v => !v.isShort).map(cardVideo).join('');
     $('emptyVideos').classList.toggle('hidden', list.length > 0);
   }
 
