@@ -45,6 +45,8 @@
      Phone / tablet: the thumbnail that is in the middle of the screen (one at a time). */
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const PREVIEW_PLAY = 3;   // seconds that play
+  const PREVIEW_SKIP = 5;   // seconds that are skipped, then 3 play again
   let preview = null;       // { card, video }
   let hoverTimer = null;
   let io = null;
@@ -77,6 +79,15 @@
     video.tabIndex = -1;
     video.preload = 'auto';
     video.addEventListener('playing', () => video.classList.add('on'));
+    // plays 3 seconds, jumps 5 seconds ahead, plays 3 seconds again ... (starts over near the end)
+    let segStart = 0;
+    video.addEventListener('timeupdate', () => {
+      if (video.currentTime < segStart + PREVIEW_PLAY) return;
+      let next = segStart + PREVIEW_PLAY + PREVIEW_SKIP;
+      if (!isFinite(video.duration) || next + PREVIEW_PLAY > video.duration) next = 0;
+      segStart = next;
+      video.currentTime = next;
+    });
     video.src = src;
     box.appendChild(video);
     preview = { card, video };
