@@ -17,7 +17,7 @@
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 
   function cardVideo(v) {
-    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}"><img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail"><h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
+    return `<article class="gothic-frame media-card" tabindex="0" role="link" data-play-video="${esc(v.slug)}" data-preview-src="${esc(v.videoUrl)}"><div class="thumb-box"><img src="${esc(v.thumbnail)}" alt="${esc(v.title)} thumbnail"></div><h3>${esc(v.title)}</h3><p>${Number(v.views) || 0} Views</p></article>`;
   }
 
   // a short video: vertical (9:16) card showing the first frame of the video
@@ -40,6 +40,91 @@
     });
   }
 
+  /* ---- Preview: the video plays silently on top of its thumbnail (long videos only) ----
+     Computer: while the mouse is on the thumbnail.
+     Phone / tablet: the thumbnail that is in the middle of the screen (one at a time). */
+  const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let preview = null;       // { card, video }
+  let hoverTimer = null;
+  let io = null;
+  const inMiddle = new Set();
+
+  function stopPreview() {
+    clearTimeout(hoverTimer);
+    if (!preview) return;
+    const { video } = preview;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.remove();
+    preview = null;
+  }
+
+  function startPreview(card) {
+    if (reduceMotion || document.body.classList.contains('age-locked')) return;
+    if (preview && preview.card === card) return;
+    stopPreview();
+    const box = card.querySelector('.thumb-box');
+    const src = card.dataset.previewSrc;
+    if (!box || !src) return;
+    const video = document.createElement('video');
+    video.className = 'preview-video';
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.setAttribute('aria-hidden', 'true');
+    video.tabIndex = -1;
+    video.preload = 'auto';
+    video.addEventListener('playing', () => video.classList.add('on'));
+    video.src = src;
+    box.appendChild(video);
+    preview = { card, video };
+    const p = video.play();
+    if (p && p.catch) p.catch(() => { if (preview && preview.video === video) stopPreview(); });
+  }
+
+  function pickMiddle() {
+    let best = null, bestDist = Infinity;
+    const mid = innerHeight / 2;
+    inMiddle.forEach(card => {
+      const r = card.getBoundingClientRect();
+      const d = Math.abs((r.top + r.bottom) / 2 - mid);
+      if (d < bestDist) { best = card; bestDist = d; }
+    });
+    if (best) startPreview(best); else stopPreview();
+  }
+
+  function watchCards() {
+    stopPreview();
+    inMiddle.clear();
+    if (io) io.disconnect();
+    if (canHover || !('IntersectionObserver' in window)) return;
+    io = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) inMiddle.add(en.target); else inMiddle.delete(en.target); });
+      pickMiddle();
+    }, { rootMargin: '-40% 0px -40% 0px' });
+    $('videoCardsContainer').querySelectorAll('[data-preview-src]').forEach(c => io.observe(c));
+  }
+
+  function setupHoverPreview() {
+    if (!canHover) return;
+    const box = $('videoCardsContainer');
+    box.addEventListener('mouseover', e => {
+      const card = e.target.closest('[data-preview-src]');
+      if (!card || (e.relatedTarget && card.contains(e.relatedTarget))) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => startPreview(card), 250); // not while the mouse is just passing by
+    });
+    box.addEventListener('mouseout', e => {
+      const card = e.target.closest('[data-preview-src]');
+      if (!card || (e.relatedTarget && card.contains(e.relatedTarget))) return;
+      clearTimeout(hoverTimer);
+      if (preview && preview.card === card) stopPreview();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopPreview(); });
+  }
+
   function renderVideos() {
     const list = (allVideos || []).filter(v =>
       norm(v.title).includes(currentTerm) &&
@@ -51,6 +136,7 @@
     $('shortStripWrap').classList.toggle('hidden', shorts.length === 0);
     $('videoCardsContainer').innerHTML = list.filter(v => !v.isShort).map(cardVideo).join('');
     $('emptyVideos').classList.toggle('hidden', list.length > 0);
+    watchCards();
   }
 
   function setupCategoryFilter(onChange) {
@@ -99,6 +185,7 @@
     };
     setupCategoryFilter(renderVideos);
     setupCardClicks();
+    setupHoverPreview();
   }
 
   ready(() => init().catch(err => {
