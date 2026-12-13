@@ -304,6 +304,74 @@
     await renderPlaylistPanel(vids);
   }
 
+  // ---- Share: apps list + Copy URL ----
+  function shareLinks(url, title) {
+    const u = encodeURIComponent(url), t = encodeURIComponent(title || 'NOW ENJOY');
+    return [
+      { name: 'WhatsApp', icon: 'fa-brands fa-whatsapp', href: 'https://wa.me/?text=' + t + '%20' + u },
+      { name: 'Telegram', icon: 'fa-brands fa-telegram', href: 'https://t.me/share/url?url=' + u + '&text=' + t },
+      { name: 'X (Twitter)', icon: 'fa-brands fa-twitter', href: 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t },
+      { name: 'Facebook', icon: 'fa-brands fa-facebook', href: 'https://www.facebook.com/sharer/sharer.php?u=' + u }
+    ];
+  }
+
+  function shareMenuHtml(url, title) {
+    const native = navigator.share
+      ? '<button type="button" class="sh" data-share="native"><span><i class="fa-solid fa-arrow-up-from-bracket"></i>More apps...</span></button>'
+      : '';
+    const links = shareLinks(url, title).map(l =>
+      `<a class="sh" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer"><span><i class="${l.icon}"></i>${l.name}</span></a>`).join('');
+    return native + links +
+      '<button type="button" class="sh" data-share="copy"><span><i class="fa-solid fa-link"></i>Copy URL</span></button>';
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (_) { return false; }
+  }
+
+  function setupShare() {
+    const btn = $('btnShareVideo'), menu = $('shareMenu');
+    if (!btn || !menu || !currentVideo || currentVideo.isShort) return;
+    const url = new URL('video.html?id=' + encodeURIComponent(currentVideo.slug), location.href).href;
+    const title = currentVideo.title;
+    const setOpen = open => {
+      menu.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    menu.innerHTML = shareMenuHtml(url, title);
+
+    btn.addEventListener('click', e => { e.stopPropagation(); setOpen(menu.classList.contains('hidden')); });
+    menu.addEventListener('click', async e => {
+      e.stopPropagation();
+      const b = e.target.closest('button[data-share]');
+      if (!b) { if (e.target.closest('a')) setOpen(false); return; }
+      if (b.dataset.share === 'native') {
+        try { await navigator.share({ title, url }); } catch (_) {}
+        setOpen(false);
+        return;
+      }
+      const ok = await copyText(url);
+      const label = b.querySelector('span');
+      const before = label.innerHTML;
+      label.innerHTML = ok ? '<i class="fa-solid fa-check"></i>Copied!' : '<i class="fa-solid fa-link"></i>Copy failed';
+      setTimeout(() => { setOpen(false); label.innerHTML = before; }, 1200);
+    });
+    document.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+  }
+
   async function init() {
     const authUser = await NowEnjoyAuth.optionalUser();
     if (!authUser) NowEnjoyUI.markGuestHeader();
@@ -314,6 +382,7 @@
     setupCardClicks();
     $('btnLikeVideo').onclick = () => react('like');
     $('btnDislikeVideo').onclick = () => react('dislike');
+    setupShare();
   }
 
   ready(() => init().catch(err => {
