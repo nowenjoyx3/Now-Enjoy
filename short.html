@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Short Video | NOW ENJOY</title>
+
+    <link rel="icon" href="/logo/Logo.png" type="image/png">
+    <link rel="apple-touch-icon" href="/logo/Logo.png">
+
+    <meta name="description" content="NOW ENJOY - log in or create an account to watch videos and playlists. For adults 18+ only.">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/short.js"></script>
+
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    >
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Orbitron:wght@600;800;900&family=Outfit:wght@300;400;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <link rel="stylesheet" href="css/short.css">
+</head>
+
+<body>
+    <div class="short-top">
+        <a href="home.html" class="short-back" aria-label="Back to home">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+
+        <a href="home.html" class="short-brand" aria-label="NOW ENJOY Home">
+            <i class="fa-solid fa-crown"></i>
+            <span>NOW <b>ENJOY</b></span>
+        </a>
+    </div>
+
+    <div id="soundHint" class="sound-hint hidden" role="status">
+        <i class="fa-solid fa-volume-xmark"></i> Tap the video to turn sound on
+    </div>
+
+    <main id="shortsFeed" class="shorts-feed" aria-label="Short videos"></main>
+
+    <p id="shortMessage" class="short-message">Loading...</p>
+</body>
+</html>
