@@ -430,10 +430,26 @@ body.age-locked {
   color: #fff;
 }
 
-/* short video card: first frame of the video instead of a thumbnail */
-.media-card video {
+/* ---- Short videos row (above the long videos) ---- */
+.short-row {
+  display:flex;
+  gap:1rem;
+  overflow-x:auto;
+  padding:8px 8px 14px;
+  margin:-8px -8px 0;
+  scroll-snap-type:x proximity;
+  -webkit-overflow-scrolling:touch;
+}
+
+.short-row .short-card {
+  flex:0 0 11.5rem;
+  scroll-snap-align:start;
+}
+
+.short-media {
+  display:block;
   width:100%;
-  aspect-ratio:16/9;
+  aspect-ratio:9/16;
   object-fit:cover;
   border-radius:.7rem;
   background:#000;
