@@ -295,7 +295,7 @@
       dub.ready.then(() => { const p = videoEl.play(); if (p && p.catch) p.catch(() => {}); });
     }
     $('relatedVideosContainer').innerHTML =
-      vids.filter(v => v.id !== id)
+      vids.filter(v => v.id !== id && !v.isShort)
         .map(v => [v, (v.playlistId && v.playlistId === currentVideo.playlistId ? 2 : 0) + (v.category && v.category === currentVideo.category ? 1 : 0)])
         .sort((a, b) => b[1] - a[1])
         .slice(0, 4)
