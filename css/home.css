@@ -455,3 +455,30 @@ body.age-locked {
   background:#000;
   pointer-events:none;
 }
+
+/* ---- Preview video on top of a long video's thumbnail ---- */
+.thumb-box {
+  position:relative;
+  border-radius:.7rem;
+  overflow:hidden;
+}
+
+.thumb-box img {
+  display:block;
+}
+
+.preview-video {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#000;
+  opacity:0;
+  transition:opacity .2s;
+  pointer-events:none;
+}
+
+.preview-video.on {
+  opacity:1;
+}
