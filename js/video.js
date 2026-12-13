@@ -258,6 +258,8 @@
     // the link carries the title; old links with the long id still work
     currentVideo = vids.find(v => v.slug === param.toLowerCase()) || vids.find(v => v.id === param);
     if (!currentVideo) { setText('playerVideoTitle', 'Video not found'); return; }
+    // a short video opens in the short-video viewer
+    if (currentVideo.isShort) { location.replace('short.html?id=' + encodeURIComponent(currentVideo.slug)); return; }
     const id = currentVideo.id;
     if (param !== currentVideo.slug) {
       // old id link: show the title link in the address bar (other parts like autoplay are kept)
