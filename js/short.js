@@ -50,8 +50,8 @@
           <button type="button" class="s-btn hidden" data-act="audio" aria-haspopup="true" aria-label="Audio language">
             <span class="ic"><i class="fa-solid fa-language"></i></span><span>Audio</span>
           </button>
-          <button type="button" class="s-btn" data-act="speed" aria-label="Playback speed">
-            <span class="ic speed-ic">1x</span><span>Speed</span>
+          <button type="button" class="s-btn" data-act="share" aria-haspopup="true" aria-label="Share video">
+            <span class="ic"><i class="fa-solid fa-share-nodes"></i></span><span>Share</span>
           </button>
           <button type="button" class="s-btn" data-act="settings" aria-haspopup="true" aria-label="Settings">
             <span class="ic"><i class="fa-solid fa-gear"></i></span><span>Settings</span>
@@ -129,7 +129,6 @@
     speed = s;
     if (!cur) return;
     cur.video.playbackRate = s;
-    cur.slide.querySelector('.speed-ic').textContent = s + 'x';
   }
 
   function chooseAudio(me, a) {
@@ -212,7 +211,6 @@
     video.loop = loopOn;
     video.defaultPlaybackRate = speed;
     video.playbackRate = speed;
-    slide.querySelector('.speed-ic').textContent = speed + 'x';
     warm(i);
     renderReaction(slide, v);
 
@@ -271,18 +269,73 @@
       `<button type="button" data-loop="1" class="${loopOn ? 'active' : ''}"><span>Loop video</span><span>${loopOn ? 'On' : 'Off'}</span></button>`;
   }
 
+  // ---- Share: apps list + Copy URL ----
+  function shareLinks(url, title) {
+    const u = encodeURIComponent(url), t = encodeURIComponent(title || 'NOW ENJOY');
+    return [
+      { name: 'WhatsApp', icon: 'fa-brands fa-whatsapp', href: 'https://wa.me/?text=' + t + '%20' + u },
+      { name: 'Telegram', icon: 'fa-brands fa-telegram', href: 'https://t.me/share/url?url=' + u + '&text=' + t },
+      { name: 'X (Twitter)', icon: 'fa-brands fa-twitter', href: 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t },
+      { name: 'Facebook', icon: 'fa-brands fa-facebook', href: 'https://www.facebook.com/sharer/sharer.php?u=' + u }
+    ];
+  }
+
+  function shareMenuHtml(url, title) {
+    const native = navigator.share
+      ? '<button type="button" class="sh" data-share="native"><span><i class="fa-solid fa-arrow-up-from-bracket"></i>More apps...</span></button>'
+      : '';
+    const links = shareLinks(url, title).map(l =>
+      `<a class="sh" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer"><span><i class="${l.icon}"></i>${l.name}</span></a>`).join('');
+    return native + links +
+      '<button type="button" class="sh" data-share="copy"><span><i class="fa-solid fa-link"></i>Copy URL</span></button>';
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (_) { return false; }
+  }
+
+  const shortUrl = v => new URL('short.html?id=' + encodeURIComponent(v.slug), location.href).href;
+
+  async function shareAction(me, btn) {
+    const url = shortUrl(me.v), title = me.v.title;
+    if (btn.dataset.share === 'native') {
+      try { await navigator.share({ title, url }); } catch (_) {}
+      closeMenus();
+      return;
+    }
+    const ok = await copyText(url);
+    btn.querySelector('span').innerHTML = ok ? '<i class="fa-solid fa-check"></i>Copied!' : '<i class="fa-solid fa-link"></i>Copy failed';
+    setTimeout(closeMenus, 1200);
+  }
+
   function toggleMenu(me, kind) {
     const menu = me.slide.querySelector('.short-menu');
     const same = !menu.classList.contains('hidden') && menu.dataset.kind === kind;
     closeMenus();
     if (same) return;
-    menu.innerHTML = kind === 'audio' ? audioMenuHtml(me) : settingsMenuHtml();
+    menu.innerHTML = kind === 'audio' ? audioMenuHtml(me)
+      : kind === 'share' ? shareMenuHtml(shortUrl(me.v), me.v.title)
+      : settingsMenuHtml();
     menu.dataset.kind = kind;
     menu.classList.remove('hidden');
   }
 
   function onMenuItem(me, btn) {
-    if (btn.dataset.audio != null) {
+    if (btn.dataset.share != null) {
+      shareAction(me, btn);
+    } else if (btn.dataset.audio != null) {
       const i = Number(btn.dataset.audio);
       chooseAudio(me, i === 0 ? null : me.audios[i - 1]);
       closeMenus();
@@ -323,7 +376,6 @@
         if (!me) return;
         const kind = act.dataset.act;
         if (kind === 'like' || kind === 'dislike') { closeMenus(); react(me, kind); }
-        else if (kind === 'speed') { closeMenus(); setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]); }
         else toggleMenu(me, kind);
         return;
       }
